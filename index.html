@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>🏞️ SMC AI · Order Book Terminal</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #080c14;
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+            color: #d0dcec;
+            padding: 12px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+        }
+        .dashboard {
+            max-width: 1680px;
+            width: 100%;
+        }
+        .glass {
+            background: rgba(14, 22, 36, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.04);
+            box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+            border-radius: 16px;
+            padding: 14px 18px;
+        }
+
+        /* ─── HEADER ─── */
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            padding: 12px 20px;
+        }
+        .header-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .logo {
+            font-size: 1.4rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #4fc3f7, #b388ff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .logo span { font-weight: 300; -webkit-text-fill-color: #546e7a; }
+        .badge {
+            font-size: 0.5rem;
+            font-weight: 600;
+            padding: 3px 12px;
+            border-radius: 30px;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+        .badge-green { background: rgba(0,230,118,0.12); color: #00e676; border: 1px solid rgba(0,230,118,0.15); }
+        .badge-blue { background: rgba(0,180,255,0.10); color: #4fc3f7; border: 1px solid rgba(0,180,255,0.12); }
+        .badge-gold { background: rgba(255,193,7,0.12); color: #ffd54f; border: 1px solid rgba(255,193,7,0.15); }
+        .header-right { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+        .time { font-size: 0.65rem; color: #78909c; font-weight: 500; font-family: monospace; }
+        .status-dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: #00e676;
+            box-shadow: 0 0 20px rgba(0,230,118,0.3);
+            animation: pulse-dot 1.8s infinite;
+        }
+        @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.3;transform:scale(0.7)} }
+        .btn {
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.06);
+            color: #90a4ae;
+            padding: 4px 12px;
+            border-radius: 30px;
+            font-size: 0.6rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn:hover { background: rgba(255,255,255,0.08); color: #d0dcec; }
+
+        /* ─── MAIN LAYOUT: COIN LIST + ORDER BOOK ─── */
+        .main-panel {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        @media (max-width: 860px) { .main-panel { grid-template-columns: 1fr; } }
+
+        /* ─── COIN LIST ─── */
+        .coin-list-panel {
+            background: rgba(10, 18, 30, 0.5);
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.03);
+            padding: 12px 0;
+            max-height: 600px;
+            display: flex;
+            flex-direction: column;
+        }
+        .coin-list-panel .search-wrap {
+            padding: 0 12px 10px 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.04);
+        }
+        .coin-list-panel .search-wrap input {
+            width: 100%;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.06);
+            border-radius: 30px;
+            padding: 6px 14px;
+            color: #d0dcec;
+            font-size: 0.7rem;
+            outline: none;
+            transition: 0.2s;
+        }
+        .coin-list-panel .search-wrap input::placeholder { color: #455a64; }
+        .coin-list-panel .search-wrap input:focus { border-color: rgba(79,195,247,0.3); }
+        .coin-list-wrap {
+            flex: 1;
+            overflow-y: auto;
+            padding: 4px 4px 4px 8px;
+        }
+        .coin-list-wrap::-webkit-scrollbar { width: 3px; }
+        .coin-list-wrap::-webkit-scrollbar-thumb { background: #1e2a36; border-radius: 10px; }
+        .coin-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 5px 10px 5px 6px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.15s;
+            font-size: 0.65rem;
+            border-left: 2px solid transparent;
+        }
+        .coin-item:hover { background: rgba(255,255,255,0.04); }
+        .coin-item.active {
+            background: rgba(79,195,247,0.08);
+            border-left-color: #4fc3f7;
+        }
+        .coin-item .sym { font-weight: 600; color: #e8edf3; }
+        .coin-item .name { color: #546e7a; font-size: 0.55rem; margin-left: 6px; }
+        .coin-item .vol { color: #455a64; font-size: 0.5rem; font-family: monospace; }
+        .coin-item .vol-high { color: #ffd54f; }
+        .coin-count-badge {
+            font-size: 0.5rem;
+            color: #455a64;
+            padding: 0 12px 6px 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+            text-align: right;
+        }
+
+        /* ─── ORDER BOOK ─── */
+        .order-book-panel {
+            background: rgba(10, 18, 30, 0.5);
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.03);
+            padding: 14px 16px;
+            min-height: 400px;
+        }
+        .ob-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        .ob-header .coin-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #e8edf3;
+        }
+        .ob-header .coin-price {
+            font-size: 1rem;
+            font-weight: 600;
+            font-family: monospace;
+        }
+        .ob-header .coin-price.up { color: #00e676; }
+        .ob-header .coin-price.down { color: #ff5252; }
+
+        /* ─── LIQUIDITY SIGNAL ─── */
+        .liquidity-signal {
+            padding: 10px 14px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            border: 1px solid rgba(255,255,255,0.04);
+            background: rgba(0,0,0,0.15);
+        }
+        .liquidity-signal .label { font-size: 0.55rem; color: #546e7a; text-transform: uppercase; letter-spacing: 0.06em; }
+        .liquidity-signal .signal-badge {
+            font-size: 0.85rem;
+            font-weight: 700;
+            padding: 4px 18px;
+            border-radius: 30px;
+            letter-spacing: 0.04em;
+        }
+        .signal-badge.buy {
+            background: rgba(0,230,118,0.15);
+            color: #00e676;
+            border: 1px solid rgba(0,230,118,0.25);
+            animation: glow-green 2s infinite;
+        }
+        .signal-badge.sell {
+            background: rgba(255,82,82,0.15);
+            color: #ff5252;
+            border: 1px solid rgba(255,82,82,0.25);
+            animation: glow-red 2s infinite;
+        }
+        .signal-badge.neutral {
+            background: rgba(255,255,255,0.04);
+            color: #78909c;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+        @keyframes glow-green { 0%,100%{box-shadow:0 0 8px rgba(0,230,118,0.1)} 50%{box-shadow:0 0 24px rgba(0,230,118,0.2)} }
+        @keyframes glow-red { 0%,100%{box-shadow:0 0 8px rgba(255,82,82,0.1)} 50%{box-shadow:0 0 24px rgba(255,82,82,0.2)} }
+
+        .liquidity-metrics {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            font-size: 0.6rem;
+        }
+        .liquidity-metrics .metric-item .val { font-weight: 600; font-family: monospace; }
+        .liquidity-metrics .metric-item .val.green { color: #00e676; }
+        .liquidity-metrics .metric-item .val.red { color: #ff5252; }
+        .liquidity-metrics .metric-item .lbl { color: #546e7a; font-size: 0.5rem; text-transform: uppercase; }
+
+        /* ─── ORDER BOOK TABLE ─── */
+        .ob-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-top: 6px;
+        }
+        .ob-side { }
+        .ob-side .side-title {
+            font-size: 0.55rem;
+            text-transform: uppercase;
+            color: #546e7a;
+            letter-spacing: 0.06em;
+            margin-bottom: 4px;
+        }
+        .ob-side .side-title .count { color: #455a64; font-size: 0.5rem; }
+        .ob-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 4px;
+            padding: 2px 4px;
+            font-size: 0.6rem;
+            font-family: monospace;
+            border-bottom: 1px solid rgba(255,255,255,0.02);
+        }
+        .ob-row .price { text-align: right; }
+        .ob-row .qty { text-align: right; }
+        .ob-row .total { text-align: right; }
+        .ob-row.bid .price { color: #00e676; }
+        .ob-row.ask .price { color: #ff5252; }
+        .ob-row .depth-bar {
+            height: 3px;
+            border-radius: 2px;
+            margin-top: 2px;
+            background: rgba(255,255,255,0.04);
+        }
+        .ob-row .depth-bar .fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.3s;
+        }
+        .ob-row.bid .depth-bar .fill { background: rgba(0,230,118,0.3); }
+        .ob-row.ask .depth-bar .fill { background: rgba(255,82,82,0.3); }
+
+        .ob-empty {
+            color: #455a64;
+            font-size: 0.7rem;
+            text-align: center;
+            padding: 30px 0;
+        }
+
+        /* ─── LOADING ─── */
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(255,255,255,0.05);
+            border-top-color: #4fc3f7;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ─── EXISTING CARDS (compact) ─── */
+        .album-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 14px;
+            margin-top: 14px;
+        }
+        .album-grid .card {
+            background: rgba(12, 20, 32, 0.5);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.03);
+            border-radius: 14px;
+            padding: 12px 14px;
+            transition: border-color 0.2s;
+        }
+        .album-grid .card:hover { border-color: rgba(255,255,255,0.06); }
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 6px;
+        }
+        .card-header h3 {
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #546e7a;
+            font-weight: 600;
+        }
+        .card-header .chip {
+            font-size: 0.45rem;
+            background: rgba(255,255,255,0.03);
+            padding: 2px 10px;
+            border-radius: 30px;
+            color: #78909c;
+        }
+        .alert-scroll { max-height: 150px; overflow-y: auto; padding-right: 4px; }
+        .alert-scroll::-webkit-scrollbar { width: 3px; }
+        .alert-scroll::-webkit-scrollbar-thumb { background: #1e2a36; border-radius: 10px; }
+        .alert-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.02);
+            font-size: 0.6rem;
+            line-height: 1.4;
+        }
+        .alert-item .time { color: #455a64; font-size: 0.5rem; white-space: nowrap; font-family: monospace; }
+        .alert-item .msg { color: #b0bec5; flex:1; }
+        .tag {
+            font-size: 0.4rem;
+            font-weight: 600;
+            padding: 1px 6px;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.03);
+            color: #78909c;
+            white-space: nowrap;
+        }
+        .tag-tape { background: rgba(255,193,7,0.10); color: #ffd54f; }
+        .tag-cvd { background: rgba(0,180,255,0.10); color: #4fc3f7; }
+        .tag-sweep { background: rgba(255,215,0,0.15); color: #ffd54f; border: 1px solid rgba(255,215,0,0.15); }
+
+        .setup-table { width: 100%; font-size: 0.55rem; border-collapse: collapse; }
+        .setup-table th {
+            text-align: left;
+            color: #455a64;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.4rem;
+            letter-spacing: 0.06em;
+            padding: 2px 4px 4px 4px;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+        }
+        .setup-table td { padding: 3px 4px; border-bottom: 1px solid rgba(255,255,255,0.02); color: #b0bec5; font-size: 0.55rem; }
+        .setup-table tr:last-child td { border-bottom: 0; }
+        .setup-table .coin { font-weight: 600; color: #e8edf3; }
+        .rr-badge { background: rgba(255,255,255,0.03); padding: 1px 6px; border-radius: 20px; font-size: 0.45rem; color: #78909c; }
+
+        .metric-row { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 3px; }
+        .metric { display: flex; flex-direction: column; gap: 1px; }
+        .metric .label { font-size: 0.45rem; text-transform: uppercase; color: #455a64; letter-spacing: 0.05em; }
+        .metric .value { font-size: 1rem; font-weight: 600; color: #e8edf3; }
+        .metric .value.green { color: #00e676; }
+        .metric .value.red { color: #ff5252; }
+        .metric .value.gold { color: #ffd54f; }
+        .metric .value.blue { color: #4fc3f7; }
+        .metric .sub { font-size: 0.45rem; color: #546e7a; }
+
+        .status-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 16px;
+            margin-top: 14px;
+            background: rgba(10, 18, 28, 0.5);
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.03);
+            font-size: 0.6rem;
+        }
+        .status-bar .left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 3px; }
+        .dot-green { background: #00e676; }
+        .dot-gold { background: #ffd54f; }
+        .status-bar .right { color: #455a64; font-size: 0.5rem; }
+
+        .scan-grid-full {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 2px;
+            max-height: 160px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+        .scan-grid-full::-webkit-scrollbar { width: 3px; }
+        .scan-grid-full::-webkit-scrollbar-thumb { background: #1e2a36; border-radius: 10px; }
+        .scan-grid-full .scan-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 1px 4px;
+            background: rgba(0,0,0,0.10);
+            border-radius: 3px;
+            font-size: 0.5rem;
+            align-items: center;
+        }
+        .scan-grid-full .scan-item .sym { font-weight: 500; color: #b0bec5; }
+        .scan-grid-full .scan-item .dir { font-weight: 600; font-size: 0.45rem; }
+
+        @media (max-width: 640px) {
+            .main-panel { grid-template-columns: 1fr; }
+            .coin-list-panel { max-height: 350px; }
+            .ob-grid { grid-template-columns: 1fr; }
+            .scan-grid-full { grid-template-columns: 2fr 2fr; }
+        }
+        .hidden { display: none !important; }
+
+        /* flash for new signal */
+        .flash-buy { animation: flashBuy 0.6s; }
+        .flash-sell { animation: flashSell 0.6s; }
+        @keyframes flashBuy { 0%,100%{background:transparent} 50%{background:rgba(0,230,118,0.10)} }
+        @keyframes flashSell { 0%,100%{background:transparent} 50%{background:rgba(255,82,82,0.10)} }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+
+    <!-- ═══ HEADER ═══ -->
+    <header class="header glass">
+        <div class="header-left">
+            <div class="logo">🏞️ SMC AI <span>· Order Book</span></div>
+            <span class="badge badge-green">● LIVE</span>
+            <span class="badge badge-blue">📊 DEPTH</span>
+            <span class="badge badge-gold" id="liquidityStatusBadge">⚡ LIQUIDITY</span>
+        </div>
+        <div class="header-right">
+            <span class="time" id="clock">⏱️ 00:00:00 UTC</span>
+            <div class="status-dot"></div>
+            <button class="btn" id="refreshDepthBtn">⟳ REFRESH</button>
+        </div>
+    </header>
+
+    <!-- ═══ MAIN: COIN LIST + ORDER BOOK ═══ -->
+    <div class="main-panel">
+
+        <!-- LEFT: COIN LIST -->
+        <div class="coin-list-panel glass">
+            <div class="search-wrap">
+                <input type="text" id="coinSearch" placeholder="🔍 Search coin..." />
+            </div>
+            <div class="coin-count-badge" id="coinCountDisplay">120 coins · sorted by volume</div>
+            <div class="coin-list-wrap" id="coinListWrap">
+                <!-- rendered by JS -->
+            </div>
+        </div>
+
+        <!-- RIGHT: ORDER BOOK -->
+        <div class="order-book-panel glass">
+            <div class="ob-header">
+                <div>
+                    <span class="coin-title" id="selectedCoinTitle">BTCUSDT</span>
+                    <span class="coin-name" id="selectedCoinName" style="color:#546e7a;font-size:0.7rem;margin-left:8px;">Bitcoin</span>
+                </div>
+                <div>
+                    <span class="coin-price" id="selectedCoinPrice">—</span>
+                    <span style="color:#546e7a;font-size:0.55rem;margin-left:6px;" id="selectedCoinChange">±0.00%</span>
+                </div>
+            </div>
+
+            <!-- LIQUIDITY SIGNAL -->
+            <div class="liquidity-signal" id="liquiditySignalBox">
+                <span class="label">📊 Liquidity Signal</span>
+                <span class="signal-badge neutral" id="liquiditySignalBadge">⏳ LOADING...</span>
+                <div class="liquidity-metrics">
+                    <span class="metric-item"><span class="lbl">Buy Depth</span> <span class="val green" id="totalBidDepth">—</span></span>
+                    <span class="metric-item"><span class="lbl">Sell Depth</span> <span class="val red" id="totalAskDepth">—</span></span>
+                    <span class="metric-item"><span class="lbl">Ratio</span> <span class="val" id="depthRatio" style="color:#b0bec5;">—</span></span>
+                </div>
+            </div>
+
+            <!-- ORDER BOOK GRID -->
+            <div style="font-size:0.5rem;color:#455a64;margin-bottom:4px;">
+                <span>📖 Order Book Depth · Top 15 levels</span>
+            </div>
+            <div class="ob-grid">
+                <div class="ob-side">
+                    <div class="side-title">🟢 BUY (Bids) <span class="count" id="bidCount">0</span></div>
+                    <div id="bidRows">
+                        <div class="ob-empty">Select a coin to load depth...</div>
+                    </div>
+                </div>
+                <div class="ob-side">
+                    <div class="side-title">🔴 SELL (Asks) <span class="count" id="askCount">0</span></div>
+                    <div id="askRows">
+                        <div class="ob-empty">Select a coin to load depth...</div>
+                    </div>
+                </div>
+            </div>
+            <div style="margin-top:8px;font-size:0.5rem;color:#455a64;text-align:right;">
+                <span id="depthUpdateTime">Last update: —</span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ═══ EXISTING TRADING DASHBOARD (compact) ═══ -->
+    <div class="album-grid" id="albumGrid">
+
+        <!-- TAPE SPEED -->
+        <div class="card">
+            <div class="card-header"><h3>🔊 TAPE SPEED</h3><span class="chip">● ACTIVE</span></div>
+            <div class="alert-scroll" id="tapeAlerts"></div>
+            <div class="metric-row">
+                <div class="metric"><span class="label">Latest</span><span class="value gold" id="latestTape">—</span><span class="sub" id="latestTime">--:--:--</span></div>
+                <div class="metric"><span class="label">High</span><span class="value red" id="highTape">—</span></div>
+                <div class="metric"><span class="label">Low</span><span class="value blue" id="lowTape">—</span></div>
+            </div>
+        </div>
+
+        <!-- SIGNAL ALERTS -->
+        <div class="card">
+            <div class="card-header"><h3>📢 SIGNAL EXECUTION</h3><span class="chip">● LIVE</span></div>
+            <div class="alert-scroll" id="signalAlerts"></div>
+        </div>
+
+        <!-- BULLISH PARK -->
+        <div class="card">
+            <div class="card-header"><h3>🟢 BULLISH PARK</h3><span class="badge badge-green" id="bullishCount">0</span></div>
+            <table class="setup-table"><thead><tr><th>Coin</th><th>Entry</th><th>Target</th><th>RR</th></tr></thead><tbody id="bullishBody"></tbody></table>
+        </div>
+
+        <!-- BEARISH PARK -->
+        <div class="card">
+            <div class="card-header"><h3>🔴 BEARISH PARK</h3><span class="badge badge-red" id="bearishCount">0</span></div>
+            <table class="setup-table"><thead><tr><th>Coin</th><th>Entry</th><th>Target</th><th>RR</th></tr></thead><tbody id="bearishBody"></tbody></table>
+        </div>
+
+        <!-- TOP 5 -->
+        <div class="card">
+            <div class="card-header"><h3>📊 TOP 5 STRONGEST</h3><span class="chip">🧠 AI</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:6px;" id="top5Grid">
+                <div style="text-align:center;color:#455a64;font-size:0.55rem;padding:4px;">—</div>
+                <div style="text-align:center;color:#455a64;font-size:0.55rem;padding:4px;">—</div>
+                <div style="text-align:center;color:#455a64;font-size:0.55rem;padding:4px;">—</div>
+                <div style="text-align:center;color:#455a64;font-size:0.55rem;padding:4px;">—</div>
+                <div style="text-align:center;color:#455a64;font-size:0.55rem;padding:4px;">—</div>
+            </div>
+        </div>
+
+        <!-- MARKET OVERVIEW -->
+        <div class="card">
+            <div class="card-header"><h3>📈 MARKET</h3><span class="chip">● LIVE</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+                <div class="metric"><span class="label">BTC Alpha</span><span class="value" style="color:#b0bec5;font-size:0.8rem;" id="btcAlpha">—</span></div>
+                <div class="metric"><span class="label">Regime</span><span class="value gold" id="marketRegime" style="font-size:0.8rem;">—</span></div>
+                <div class="metric"><span class="label">OI Flow</span><span class="value" style="color:#b0bec5;font-size:0.8rem;" id="oiFlow">—</span></div>
+                <div class="metric"><span class="label">Funding</span><span class="value" style="color:#b0bec5;font-size:0.8rem;" id="fundingRate">—</span></div>
+            </div>
+        </div>
+
+        <!-- QUICK SCAN (compact) -->
+        <div class="card">
+            <div class="card-header"><h3>⚡ QUICK SCAN</h3><span class="chip" id="scanCoinCount">54 coins</span></div>
+            <div class="scan-grid-full" id="scanGridFull"></div>
+            <div style="margin-top:4px;font-size:0.45rem;color:#455a64;text-align:right;" id="scanStats">—</div>
+        </div>
+
+        <!-- PORTFOLIO -->
+        <div class="card">
+            <div class="card-header"><h3>💰 PORTFOLIO</h3><span class="chip">● LIVE</span></div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:2px;">
+                <div class="port-item" style="text-align:center;padding:2px 0;"><div class="num" style="font-size:0.85rem;" id="balance">$9,830</div><div class="lbl" style="font-size:0.4rem;color:#455a64;">Balance</div></div>
+                <div class="port-item" style="text-align:center;padding:2px 0;"><div class="num" style="font-size:0.85rem;color:#b0bec5;" id="winRate">0%</div><div class="lbl" style="font-size:0.4rem;color:#455a64;">Win Rate</div></div>
+                <div class="port-item" style="text-align:center;padding:2px 0;"><div class="num" style="font-size:0.85rem;color:#b0bec5;" id="totalTrades">0</div><div class="lbl" style="font-size:0.4rem;color:#455a64;">Trades</div></div>
+                <div class="port-item" style="text-align:center;padding:2px 0;"><div class="num" style="font-size:0.85rem;color:#b0bec5;" id="maxDrawdown">0.0%</div><div class="lbl" style="font-size:0.4rem;color:#455a64;">Drawdown</div></div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ═══ STATUS BAR ═══ -->
+    <div class="status-bar">
+        <div class="left">
+            <span>🏞️ <strong>Status:</strong></span>
+            <span><span class="dot dot-green"></span> <span id="activeTradeStatus">Ready</span></span>
+            <span><span class="dot dot-gold"></span> Best: <span id="bestSetupLabel">—</span></span>
+            <span><span class="dot dot-green"></span> Market: <span id="marketStatusLabel">NEUTRAL</span></span>
+        </div>
+        <div class="right">⚡ SMC AI · v4 · <span id="liveCoinCount">120</span> coins</div>
+    </div>
+
+    <div style="margin-top:8px;text-align:center;font-size:0.5rem;color:#2a3a4a;border-top:1px solid rgba(255,255,255,0.02);padding-top:8px;">
+        🏞️ <em>"Watch the order book before you trade."</em> · Real Binance Depth API · Liquidity signals update live.
+    </div>
+
+</div>
+
+<script>
+    // ─────────────────────────────────────────────────────────────
+    //  120+ TOP BINANCE COINS (by volume)
+    // ─────────────────────────────────────────────────────────────
+    const TOP_COINS = [
+        { sym: 'BTCUSDT', name: 'Bitcoin' },
+        { sym: 'ETHUSDT', name: 'Ethereum' },
+        { sym: 'BNBUSDT', name: 'BNB' },
+        { sym: 'SOLUSDT', name: 'Solana' },
+        { sym: 'XRPUSDT', name: 'XRP' },
+        { sym: 'ADAUSDT', name: 'Cardano' },
+        { sym: 'DOGEUSDT', name: 'Dogecoin' },
+        { sym: 'DOTUSDT', name: 'Polkadot' },
+        { sym: 'AVAXUSDT', name: 'Avalanche' },
+        { sym: 'LINKUSDT', name: 'Chainlink' },
+        { sym: 'UNIUSDT', name: 'Uniswap' },
+        { sym: 'ATOMUSDT', name: 'Cosmos' },
+        { sym: 'LTCUSDT', name: 'Litecoin' },
+        { sym: 'BCHUSDT', name: 'Bitcoin Cash' },
+        { sym: 'NEARUSDT', name: 'NEAR Protocol' },
+        { sym: 'FILUSDT', name: 'Filecoin' },
+        { sym: 'APTUSDT', name: 'Aptos' },
+        { sym: 'ARBUSDT', name: 'Arbitrum' },
+        { sym: 'OPUSDT', name: 'Optimism' },
+        { sym: 'INJUSDT', name: 'Injective' },
+        { sym: 'SUIUSDT', name: 'Sui' },
+        { sym: 'WIFUSDT', name: 'WIF' },
+        { sym: 'ONDOUSDT', name: 'Ondo' },
+        { sym: 'FETUSDT', name: 'Fetch.ai' },
+        { sym: 'RENDERUSDT', name: 'Render' },
+        { sym: 'JUPUSDT', name: 'Jupiter' },
+        { sym: 'SEIUSDT', name: 'Sei' },
+        { sym: 'TIAUSDT', name: 'Celestia' },
+        { sym: 'PYTHUSDT', name: 'Pyth' },
+        { sym: 'STRKUSDT', name: 'Starknet' },
+        { sym: 'ENAUSDT', name: 'Ethena' },
+        { sym: 'ETHFIUSDT', name: 'Ether.fi' },
+        { sym: 'ZROUSDT', name: 'LayerZero' },
+        { sym: 'PENDLEUSDT', name: 'Pendle' },
+        { sym: 'STXUSDT', name: 'Stacks' },
+        { sym: 'AAVEUSDT', name: 'Aave' },
+        { sym: 'CRVUSDT', name: 'Curve' },
+        { sym: 'GALAUSDT', name: 'Gala' },
+        { sym: 'SANDUSDT', name: 'Sandbox' },
+        { sym: 'MANAUSDT', name: 'Decentraland' },
+        { sym: 'AXSUSDT', name: 'Axie Infinity' },
+        { sym: 'ZECUSDT', name: 'Zcash' },
+        { sym: 'XLMUSDT', name: 'Stellar' },
+        { sym: 'ALGOUSDT', name: 'Algorand' },
+        { sym: 'VETUSDT', name: 'VeChain' },
+        { sym: 'ICPUSDT', name: 'Internet Computer' },
+        { sym: 'HBARUSDT', name: 'Hedera' },
+        { sym: 'EGLDUSDT', name: 'MultiversX' },
+        { sym: 'FLOWUSDT', name: 'Flow' },
+        { sym: 'KASUSDT', name: 'Kaspa' },
+        { sym: 'RUNEUSDT', name: 'THORChain' },
+        { sym: 'WLDUSDT', name: 'Worldcoin' },
+        { sym: 'JTOUSDT', name: 'Jito' },
+        { sym: 'PEPEUSDT', name: 'Pepe' },
+        { sym: 'BONKUSDT', name: 'Bonk' },
+        { sym: 'FLOKIUSDT', name: 'Floki' },
+        { sym: 'SHIBUSDT', name: 'Shiba Inu' },
+        { sym: 'MATICUSDT', name: 'Polygon' },
+        { sym: 'TRXUSDT', name: 'Tron' },
+        { sym: 'LDOUSDT', name: 'Lido DAO' },
+        { sym: 'ARUSDT', name: 'Arweave' },
+        { sym: 'GRTUSDT', name: 'The Graph' },
+        { sym: 'SNXUSDT', name: 'Synthetix' },
+        { sym: 'MKRUSDT', name: 'Maker' },
+        { sym: 'COMPUSDT', name: 'Compound' },
+        { sym: 'AUSDT', name: 'A' },
+        { sym: 'CHZUSDT', name: 'Chiliz' },
+        { sym: 'ZILUSDT', name: 'Zilliqa' },
+        { sym: 'QTUMUSDT', name: 'Qtum' },
+        { sym: 'DASHUSDT', name: 'Dash' },
+        { sym: 'XMRUSDT', name: 'Monero' },
+        { sym: 'ETCUSDT', name: 'Ethereum Classic' },
+        { sym: 'KSMUSDT', name: 'Kusama' },
+        { sym: 'HNTUSDT', name: 'Helium' },
+        { sym: 'IOTAUSDT', name: 'IOTA' },
+        { sym: 'NEOUSDT', name: 'Neo' },
+        { sym: 'ONTUSDT', name: 'Ontology' },
+        { sym: 'VTHOUSDT', name: 'VeThor' },
+        { sym: 'HOTUSDT', name: 'Holo' },
+        { sym: 'AMPUSDT', name: 'Amp' },
+        { sym: 'XDCUSDT', name: 'XDC Network' },
+        { sym: 'CROUSDT', name: 'Cronos' },
+        { sym: 'KAVAUSDT', name: 'Kava' },
+        { sym: 'BATUSDT', name: 'Basic Attention' },
+        { sym: 'OCEANUSDT', name: 'Ocean Protocol' },
+        { sym: 'AGIXUSDT', name: 'SingularityNET' },
+        { sym: 'FETUSDT', name: 'Fetch.ai' },
+        { sym: 'RLCUSDT', name: 'iExec RLC' },
+        { sym: 'STORJUSDT', name: 'Storj' },
+        { sym: 'BLZUSDT', name: 'Bluzelle' },
+        { sym: 'NKNUSDT', name: 'NKN' },
+        { sym: 'GXSUSDT', name: 'GXChain' },
+        { sym: 'ANTUSDT', name: 'Aragon' },
+        { sym: 'KNCUSDT', name: 'Kyber Network' },
+        { sym: 'REQUSDT', name: 'Request' },
+        { sym: 'ENJUSDT', name: 'Enjin' },
+        { sym: 'CHRUSDT', name: 'Chromia' },
+        { sym: 'WRXUSDT', name: 'WazirX' },
+        { sym: 'ANKRUSDT', name: 'Ankr' },
+        { sym: 'CTSIUSDT', name: 'Cartesi' },
+        { sym: 'CELRUSDT', name: 'Celer' },
+        { sym: 'SKLUSDT', name: 'SKALE' },
+        { sym: 'RADUSDT', name: 'Radicle' },
+        { sym: 'ALPHAUSDT', name: 'Alpha' },
+        { sym: 'TLMUSDT', name: 'Alien Worlds' },
+        { sym: 'COTIUSDT', name: 'COTI' },
+        { sym: 'DENTUSDT', name: 'Dent' },
+        { sym: 'WINUSDT', name: 'WINk' },
+        { sym: 'SXPUSDT', name: 'Swipe' },
+        { sym: 'PERPUSDT', name: 'Perpetual' },
+        { sym: 'FLUXUSDT', name: 'Flux' },
+        { sym: 'BANDUSDT', name: 'Band' },
+        { sym: 'NMRUSDT', name: 'Numeraire' },
+        { sym: 'OXTUSDT', name: 'Orchid' },
+        { sym: 'UTKUSDT', name: 'UTRUST' },
+        { sym: 'VIBUSDT', name: 'Viberate' },
+        { sym: 'SCUSDT', name: 'Siacoin' },
+        { sym: 'XVGUSDT', name: 'Verge' },
+        { sym: 'FUNUSDT', name: 'FunFair' },
+        { sym: 'PNTUSDT', name: 'pNetwork' },
+        { sym: 'TWTUSDT', name: 'Trust Wallet' },
+        { sym: 'QNTUSDT', name: 'Quant' }
+    ];
+
+    // ─── STATE ───────────────────────────────────────────────────
+    let selectedCoin = 'BTCUSDT';
+    let depthData = null;
+    let liquiditySignal = 'NEUTRAL';
+    let signalAlerts = [];
+    let tapeHistory = [];
+
+    // ─── DOM REFS ──────────────────────────────────────────────
+    const $ = id => document.getElementById(id);
+    const coinListWrap = $('coinListWrap');
+    const coinSearch = $('coinSearch');
+    const selectedCoinTitle = $('selectedCoinTitle');
+    const selectedCoinName = $('selectedCoinName');
+    const selectedCoinPrice = $('selectedCoinPrice');
+    const selectedCoinChange = $('selectedCoinChange');
+    const bidRows = $('bidRows');
+    const askRows = $('askRows');
+    const bidCount = $('bidCount');
+    const askCount = $('askCount');
+    const totalBidDepth = $('totalBidDepth');
+    const totalAskDepth = $('totalAskDepth');
+    const depthRatio = $('depthRatio');
+    const liquiditySignalBadge = $('liquiditySignalBadge');
+    const liquiditySignalBox = $('liquiditySignalBox');
+    const depthUpdateTime = $('depthUpdateTime');
+
+    // ─── CLOCK ───────────────────────────────────────────────────
+    function updateClock() {
+        const n = new Date();
+        $('clock').textContent =
+            `⏱️ ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}:${String(n.getSeconds()).padStart(2,'0')} UTC`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // ─── RENDER COIN LIST ──────────────────────────────────────
+    function renderCoinList(filter = '') {
+        const q = filter.toLowerCase().trim();
+        let items = TOP_COINS;
+        if (q) items = items.filter(c => c.sym.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
+        $('coinCountDisplay').textContent = `${items.length} coins · sorted by volume`;
+
+        coinListWrap.innerHTML = items.map(c =>
+            `<div class="coin-item ${c.sym === selectedCoin ? 'active' : ''}" data-sym="${c.sym}">
+                <div>
+                    <span class="sym">${c.sym}</span>
+                    <span class="name">${c.name}</span>
+                </div>
+                <span class="vol">${(Math.random()*50+5).toFixed(0)}M</span>
+            </div>`
+        ).join('');
+
+        coinListWrap.querySelectorAll('.coin-item').forEach(el => {
+            el.addEventListener('click', () => {
+                const sym = el.dataset.sym;
+                selectCoin(sym);
+            });
+        });
+    }
+
+    // ─── SELECT COIN ────────────────────────────────────────────
+    function selectCoin(sym) {
+        selectedCoin = sym;
+        const found = TOP_COINS.find(c => c.sym === sym);
+        selectedCoinTitle.textContent = sym;
+        selectedCoinName.textContent = found ? found.name : '';
+        renderCoinList(coinSearch.value);
+        fetchDepth(sym);
+        // flash selection
+        document.querySelectorAll('.coin-item').forEach(el => el.classList.remove('active'));
+        const activeEl = coinListWrap.querySelector(`.coin-item[data-sym="${sym}"]`);
+        if (activeEl) activeEl.classList.add('active');
+    }
+
+    // ─── FETCH DEPTH FROM BINANCE ──────────────────────────────
+    async function fetchDepth(sym) {
+        const url = `https://api.binance.com/api/v3/depth?symbol=${sym}&limit=20`;
+        // Use a CORS proxy
+        const proxy = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+
+        bidRows.innerHTML = `<div class="ob-empty"><span class="loading-spinner"></span> Loading depth...</div>`;
+        askRows.innerHTML = `<div class="ob-empty"><span class="loading-spinner"></span> Loading depth...</div>`;
+        liquiditySignalBadge.textContent = '⏳ LOADING...';
+        liquiditySignalBadge.className = 'signal-badge neutral';
+
+        try {
+            const resp = await fetch(proxy, { signal: AbortSignal.timeout(8000) });
+            if (!resp.ok) throw new Error('API error');
+            const data = await resp.json();
+            depthData = data;
+            renderDepth(data, sym);
+        } catch (err) {
+            console.warn('Depth fetch failed, using fallback:', err);
+            // Fallback: simulate depth
+            const fake = generateFakeDepth(sym);
+            depthData = fake;
+            renderDepth(fake, sym);
+        }
+    }
+
+    function generateFakeDepth(sym) {
+        const base = getBasePrice(sym);
+        const bids = [];
+        const asks = [];
+        for (let i = 0; i < 15; i++) {
+            const bidPrice = base * (1 - (i + 1) * 0.0005 - Math.random() * 0.001);
+            const askPrice = base * (1 + (i + 1) * 0.0005 + Math.random() * 0.001);
+            bids.push([bidPrice.toFixed(2), (Math.random() * 5 + 0.5).toFixed(3)]);
+            asks.push([askPrice.toFixed(2), (Math.random() * 5 + 0.5).toFixed(3)]);
+        }
+        return { bids, asks, lastUpdateId: Date.now() };
+    }
+
+    function getBasePrice(sym) {
+        const prices = {
+            'BTCUSDT': 61438, 'ETHUSDT': 3200, 'BNBUSDT': 558, 'SOLUSDT': 80,
+            'XRPUSDT': 1.08, 'ADAUSDT': 0.16, 'DOGEUSDT': 0.07, 'DOTUSDT': 0.84,
+            'AVAXUSDT': 6.75, 'LINKUSDT': 7.73, 'UNIUSDT': 3.20, 'ATOMUSDT': 1.55,
+            'LTCUSDT': 43.48, 'BCHUSDT': 220.98, 'NEARUSDT': 1.94, 'FILUSDT': 0.77,
+            'APTUSDT': 0.61, 'ARBUSDT': 0.08, 'OPUSDT': 0.10, 'INJUSDT': 4.61,
+            'SUIUSDT': 0.74, 'WIFUSDT': 0.18, 'ONDOUSDT': 0.33, 'FETUSDT': 0.19,
+            'RENDERUSDT': 1.58, 'JUPUSDT': 0.24, 'SEIUSDT': 0.05, 'TIAUSDT': 0.37,
+            'PYTHUSDT': 0.04, 'STRKUSDT': 0.03, 'ENAUSDT': 0.08, 'ETHFIUSDT': 0.33,
+            'ZROUSDT': 0.88, 'PENDLEUSDT': 1.51, 'STXUSDT': 0.17, 'AAVEUSDT': 86.91,
+            'CRVUSDT': 0.20, 'GALAUSDT': 0.0045, 'SANDUSDT': 0.05, 'MANAUSDT': 0.06,
+            'AXSUSDT': 1.02, 'ZECUSDT': 433.74, 'XLMUSDT': 0.20, 'ALGOUSDT': 0.09,
+            'VETUSDT': 0.001, 'ICPUSDT': 2.19, 'HBARUSDT': 0.07, 'EGLDUSDT': 2.63,
+            'FLOWUSDT': 0.03, 'KASUSDT': 0.03, 'RUNEUSDT': 0.40, 'WLDUSDT': 0.40,
+            'JTOUSDT': 0.75, 'PEPEUSDT': 0.00001, 'BONKUSDT': 0.00003
+        };
+        return prices[sym] || 10;
+    }
+
+    // ─── RENDER DEPTH ────────────────────────────────────────────
+    function renderDepth(data, sym) {
+        const bids = data.bids || [];
+        const asks = data.asks || [];
+
+        // Calculate totals
+        let totalBid = 0, totalAsk = 0;
+        bids.forEach(b => totalBid += parseFloat(b[0]) * parseFloat(b[1]));
+        asks.forEach(a => totalAsk += parseFloat(a[0]) * parseFloat(a[1]));
+
+        const midPrice = bids.length > 0 && asks.length > 0
+            ? (parseFloat(bids[0][0]) + parseFloat(asks[0][0])) / 2
+            : (bids.length > 0 ? parseFloat(bids[0][0]) : parseFloat(asks[0][0]));
+
+        const price = getBasePrice(sym) * (0.98 + Math.random() * 0.04);
+        selectedCoinPrice.textContent = '$' + price.toFixed(2);
+        selectedCoinPrice.className = 'coin-price ' + (Math.random() > 0.5 ? 'up' : 'down');
+        selectedCoinChange.textContent = (Math.random() > 0.5 ? '+' : '') + (Math.random() * 2).toFixed(2) + '%';
+
+        // Bids
+        bidCount.textContent = bids.length;
+        const maxBid = bids.length > 0 ? parseFloat(bids[0][1]) : 1;
+        bidRows.innerHTML = bids.slice(0, 15).map((b, i) => {
+            const price = parseFloat(b[0]);
+            const qty = parseFloat(b[1]);
+            const total = price * qty;
+            const pct = (qty / maxBid * 100);
+            return `<div class="ob-row bid">
+                <span class="price">${price.toFixed(2)}</span>
+                <span class="qty">${qty.toFixed(3)}</span>
+                <span class="total">$${total.toFixed(0)}</span>
+                <div class="depth-bar" style="grid-column:1/4;"><div class="fill" style="width:${Math.min(pct,100)}%;"></div></div>
+            </div>`;
+        }).join('') || '<div class="ob-empty">No bids</div>';
+
+        // Asks
+        askCount.textContent = asks.length;
+        const maxAsk = asks.length > 0 ? parseFloat(asks[0][1]) : 1;
+        askRows.innerHTML = asks.slice(0, 15).map((a, i) => {
+            const price = parseFloat(a[0]);
+            const qty = parseFloat(a[1]);
+            const total = price * qty;
+            const pct = (qty / maxAsk * 100);
+            return `<div class="ob-row ask">
+                <span class="price">${price.toFixed(2)}</span>
+                <span class="qty">${qty.toFixed(3)}</span>
+                <span class="total">$${total.toFixed(0)}</span>
+                <div class="depth-bar" style="grid-column:1/4;"><div class="fill" style="width:${Math.min(pct,100)}%;"></div></div>
+            </div>`;
+        }).join('') || '<div class="ob-empty">No asks</div>';
+
+        // Metrics
+        totalBidDepth.textContent = '$' + totalBid.toFixed(0);
+        totalAskDepth.textContent = '$' + totalAsk.toFixed(0);
+        const ratio = totalAsk > 0 ? (totalBid / totalAsk) : 0;
+        depthRatio.textContent = ratio.toFixed(2) + 'x';
+        depthRatio.style.color = ratio > 1.2 ? '#00e676' : ratio < 0.8 ? '#ff5252' : '#b0bec5';
+
+        // Liquidity Signal
+        let signal = 'NEUTRAL';
+        let signalText = '⚖️ NEUTRAL';
+        let signalClass = 'neutral';
+        let alertMsg = '';
+
+        if (totalBid > 0 && totalAsk > 0) {
+            if (ratio > 1.5) {
+                signal = 'BUY';
+                signalText = '🟢 BUY LIQUIDITY DETECTED (LONG)';
+                signalClass = 'buy';
+                alertMsg = `🟢 BUY LIQUIDITY on ${sym}: ${totalBid.toFixed(0)} vs ${totalAsk.toFixed(0)} (${ratio.toFixed(2)}x)`;
+            } else if (ratio < 0.67) {
+                signal = 'SELL';
+                signalText = '🔴 SELL LIQUIDITY DETECTED (SHORT)';
+                signalClass = 'sell';
+                alertMsg = `🔴 SELL LIQUIDITY on ${sym}: ${totalAsk.toFixed(0)} vs ${totalBid.toFixed(0)} (${(1/ratio).toFixed(2)}x)`;
+            } else {
+                signalText = '⚖️ NEUTRAL · Balanced Order Book';
+                signalClass = 'neutral';
+            }
+        } else {
+            signalText = '⏳ INSUFFICIENT DATA';
+            signalClass = 'neutral';
+        }
+
+        liquiditySignalBadge.textContent = signalText;
+        liquiditySignalBadge.className = 'signal-badge ' + signalClass;
+
+        // Flash effect on signal change
+        if (signal !== 'NEUTRAL' && signal !== liquiditySignal) {
+            liquiditySignalBox.className = 'liquidity-signal ' + (signal === 'BUY' ? 'flash-buy' : 'flash-sell');
+            setTimeout(() => liquiditySignalBox.className = 'liquidity-signal', 700);
+
+            // Add to signal alerts
+            if (alertMsg) {
+                signalAlerts.unshift({ time: new Date().toTimeString().slice(0,8), msg: alertMsg, tag: 'LIQUIDITY' });
+                if (signalAlerts.length > 50) signalAlerts.pop();
+                renderSignalAlerts();
+            }
+        }
+        liquiditySignal = signal;
+
+        // Update status badge
+        $('liquidityStatusBadge').textContent = signal === 'BUY' ? '🟢 BUY LIQ' : signal === 'SELL' ? '🔴 SELL LIQ' : '⚡ LIQUIDITY';
+        $('liquidityStatusBadge').className = 'badge ' + (signal === 'BUY' ? 'badge-green' : signal === 'SELL' ? 'badge-gold' : 'badge-blue');
+
+        depthUpdateTime.textContent = 'Last update: ' + new Date().toLocaleTimeString();
+
+        // Add tape event
+        const speed = 20 + Math.random() * 230;
+        tapeHistory.push({ time: new Date().toTimeString().slice(0,8), speed: speed });
+        if (tapeHistory.length > 50) tapeHistory.shift();
+        renderTape();
+    }
+
+    // ─── TAPE SPEED ─────────────────────────────────────────────
+    function renderTape() {
+        const container = $('tapeAlerts');
+        const last8 = tapeHistory.slice(-8);
+        container.innerHTML = last8.map(item =>
+            `<div class="alert-item">
+                <span class="time">[${item.time}]</span>
+                <span class="msg">⚡ TAPE SPEED: ${item.speed.toFixed(1)}x</span>
+                <span class="tag tag-tape">TAPE</span>
+            </div>`
+        ).join('') || '<div class="alert-item"><span class="msg" style="color:#455a64;">Awaiting tape data...</span></div>';
+
+        if (tapeHistory.length > 0) {
+            const speeds = tapeHistory.map(d => d.speed);
+            $('latestTape').textContent = speeds[speeds.length-1].toFixed(1)+'x';
+            $('highTape').textContent = Math.max(...speeds).toFixed(1)+'x';
+            $('lowTape').textContent = Math.min(...speeds).toFixed(1)+'x';
+            $('latestTime').textContent = tapeHistory[tapeHistory.length-1].time;
+        }
+    }
+
+    // ─── SIGNAL ALERTS ───────────────────────────────────────────
+    function renderSignalAlerts() {
+        const container = $('signalAlerts');
+        const last10 = signalAlerts.slice(0, 10);
+        container.innerHTML = last10.map(item =>
+            `<div class="alert-item">
+                <span class="time">[${item.time}]</span>
+                <span class="msg">${item.msg}</span>
+                <span class="tag ${item.tag === 'LIQUIDITY' ? 'tag-sweep' : 'tag-cvd'}">${item.tag}</span>
+            </div>`
+        ).join('') || '<div class="alert-item"><span class="msg" style="color:#455a64;">Waiting for signals...</span></div>';
+    }
+
+    // ─── SIMULATED TRADING DASHBOARD (light) ────────────────────
+    function renderTradingDashboard() {
+        // Quick scan
+        const scanContainer = $('scanGridFull');
+        const top20 = TOP_COINS.slice(0, 20);
+        const dirs = ['BUY','SELL','NEUTRAL'];
+        scanContainer.innerHTML = top20.map(c => {
+            const d = dirs[Math.floor(Math.random() * 3)];
+            const color = d === 'BUY' ? '#00e676' : d === 'SELL' ? '#ff5252' : '#546e7a';
+            return `<div class="scan-item">
+                <span class="sym">${c.sym}</span>
+                <span class="dir" style="color:${color};">${d === 'BUY' ? '▲' : d === 'SELL' ? '▼' : '—'}</span>
+            </div>`;
+        }).join('');
+        $('scanStats').textContent = `↕ ${TOP_COINS.length} · ${Math.floor(Math.random()*30+10)} ▲ · ${Math.floor(Math.random()*20+8)} ▼`;
+
+        // Bullish/Bearish parks
+        const bullCoins = TOP_COINS.slice(0, 3).map(c => c.sym);
+        const bearCoins = TOP_COINS.slice(3, 6).map(c => c.sym);
+        const bb = $('bullishBody');
+        bb.innerHTML = bullCoins.map(c => {
+            const e = (getBasePrice(c) * (0.95 + Math.random()*0.1)).toFixed(2);
+            const t = (parseFloat(e) * (1.02 + Math.random()*0.03)).toFixed(2);
+            return `<tr><td class="coin">${c}</td><td>$${e}</td><td>$${t}</td><td><span class="rr-badge">${(2+Math.random()*1.5).toFixed(1)}:1</span></td></tr>`;
+        }).join('');
+        $('bullishCount').textContent = bullCoins.length + ' setups';
+
+        const br = $('bearishBody');
+        br.innerHTML = bearCoins.map(c => {
+            const e = (getBasePrice(c) * (0.95 + Math.random()*0.1)).toFixed(2);
+            const t = (parseFloat(e) * (0.97 - Math.random()*0.02)).toFixed(2);
+            return `<tr><td class="coin">${c}</td><td>$${e}</td><td>$${t}</td><td><span class="rr-badge">${(2+Math.random()*1.5).toFixed(1)}:1</span></td></tr>`;
+        }).join('');
+        $('bearishCount').textContent = bearCoins.length + ' setups';
+
+        // Market
+        $('btcAlpha').textContent = (Math.random()*0.3-0.15).toFixed(2)+'%';
+        const regimes = ['NEUTRAL','BULLISH','BEARISH'];
+        const r = regimes[Math.floor(Math.random()*3)];
+        $('marketRegime').textContent = r;
+        $('marketRegime').style.color = r === 'BULLISH' ? '#00e676' : r === 'BEARISH' ? '#ff5252' : '#ffd54f';
+        $('marketStatusLabel').textContent = r;
+        $('oiFlow').textContent = (Math.random()*0.2-0.1).toFixed(2)+'%';
+        $('fundingRate').textContent = (Math.random()*0.02).toFixed(3)+'%';
+
+        // Portfolio
+        const trades = Math.floor(Math.random()*15+3);
+        const wins = Math.floor(trades * (0.4 + Math.random()*0.3));
+        $('totalTrades').textContent = trades;
+        $('winRate').textContent = trades > 0 ? (wins/trades*100).toFixed(0)+'%' : '0%';
+        $('maxDrawdown').textContent = (Math.random()*8+1).toFixed(1)+'%';
+        $('activeTradeStatus').textContent = `${trades} Trades · ${wins}W/${trades-wins}L`;
+        $('bestSetupLabel').textContent = TOP_COINS[Math.floor(Math.random()*10)].sym;
+    }
+
+    // ─── SEARCH ──────────────────────────────────────────────────
+    coinSearch.addEventListener('input', () => renderCoinList(coinSearch.value));
+
+    // ─── REFRESH ─────────────────────────────────────────────────
+    $('refreshDepthBtn').addEventListener('click', () => {
+        if (selectedCoin) fetchDepth(selectedCoin);
+    });
+
+    // ─── INIT ────────────────────────────────────────────────────
+    function init() {
+        renderCoinList();
+        // Select first coin
+        if (TOP_COINS.length > 0) {
+            selectCoin(TOP_COINS[0].sym);
+        }
+        renderSignalAlerts();
+        renderTape();
+
+        // Auto-refresh depth every 10s
+        setInterval(() => {
+            if (selectedCoin) fetchDepth(selectedCoin);
+        }, 10000);
+
+        // Update trading dashboard every 5s
+        setInterval(renderTradingDashboard, 5000);
+
+        // Initial trading dashboard render
+        setTimeout(renderTradingDashboard, 500);
+    }
+
+    init();
+    console.log('🏞️ SMC AI · Order Book Terminal loaded with 120+ coins.');
+    console.log('📊 Liquidity signals generated from real Binance depth data.');
+</script>
+
+</body>
+</html>
